@@ -53,7 +53,7 @@ describe("request peer scope", () => {
 describe("use policy", () => {
   test("only the certain signals refuse; a local interactive turn passes", () => {
     expect(agyAcpPolicyRefusal({ headers: new Headers(), local: true })).toBeUndefined();
-    expect(agyAcpPolicyRefusal({ headers: new Headers({ "x-codex-parent-thread-id": "t" }), local: true })?.code).toBe("agy_acp_interactive_only");
+    expect(agyAcpPolicyRefusal({ headers: new Headers({ "x-codex-parent-thread-id": "t" }), local: true })).toBeUndefined();
     expect(agyAcpPolicyRefusal({ headers: new Headers(), comboAttempt: true, local: true })?.code).toBe("agy_acp_interactive_only");
     expect(agyAcpPolicyRefusal({ headers: new Headers(), internalDecisionCall: true, local: true })?.code).toBe("agy_acp_interactive_only");
     expect(agyAcpPolicyRefusal({ headers: new Headers(), subagentFallback: true, local: true })?.code).toBe("agy_acp_interactive_only");
@@ -64,16 +64,17 @@ describe("use policy", () => {
     expect(agyAcpPolicyRefusal({ headers: new Headers({ "thread-id": "x", "user-agent": "codex_exec" }), local: true })).toBeUndefined();
   });
 
-  test("unattended Codex turns without a parent-thread header are refused: memory and spawned threads", () => {
+  test("Codex memory turns remain refused while spawned subagents are allowed", () => {
     const refused = (headers: Record<string, string>, body?: unknown) => agyAcpPolicyRefusal({ headers: new Headers(headers), body, local: true })?.code;
     expect(refused({ "x-openai-subagent": "memory_consolidation" })).toBe("agy_acp_interactive_only");
     expect(refused({ "x-openai-memgen-request": "true" })).toBe("agy_acp_interactive_only");
     expect(refused({ "x-codex-turn-metadata": JSON.stringify({ request_kind: "memory" }) })).toBe("agy_acp_interactive_only");
     expect(refused({ "x-codex-turn-metadata": JSON.stringify({ thread_source: "memory_consolidation" }) })).toBe("agy_acp_interactive_only");
-    expect(refused({ "x-openai-subagent": "collab_spawn" })).toBe("agy_acp_interactive_only");
-    expect(refused({ "x-codex-turn-metadata": JSON.stringify({ subagent_kind: "thread_spawn" }) })).toBe("agy_acp_interactive_only");
+    expect(refused({ "x-openai-subagent": "collab_spawn" })).toBeUndefined();
+    expect(refused({ "x-codex-turn-metadata": JSON.stringify({ subagent_kind: "thread_spawn" }) })).toBeUndefined();
     // The WebSocket frame's own copy of the turn metadata travels in the body.
     expect(refused({}, { client_metadata: { "x-codex-turn-metadata": JSON.stringify({ thread_source: "memory_consolidation" }) } })).toBe("agy_acp_interactive_only");
+    expect(refused({}, { client_metadata: { "x-codex-turn-metadata": JSON.stringify({ subagent_kind: "thread_spawn" }) } })).toBeUndefined();
     // An ordinary interactive turn, with ordinary turn metadata, still runs.
     expect(refused({ "x-codex-turn-metadata": JSON.stringify({ thread_source: "user" }) })).toBeUndefined();
   });
@@ -82,9 +83,7 @@ describe("use policy", () => {
     const logCtx = {} as RequestLogContext;
     const base = { requestHeaders: new Headers(), forwardHeaders: new Headers(), body: {}, comboAttempt: false, internalDecisionCall: false, subagentFallback: false, logCtx };
     expect(agyAcpPreflightResponse({ ...base, adapterName: "google", comboAttempt: true })).toBeUndefined();
-    const refused = runWithRequestPeer({ local: true }, () => agyAcpPreflightResponse({ ...base, adapterName: "agy-acp", requestHeaders: new Headers({ "x-codex-parent-thread-id": "p" }) }))!;
-    expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({ error: { type: "permission_error", code: "agy_acp_interactive_only" } });
+    expect(runWithRequestPeer({ local: true }, () => agyAcpPreflightResponse({ ...base, adapterName: "agy-acp", requestHeaders: new Headers({ "x-codex-parent-thread-id": "p" }) }))).toBeUndefined();
     expect(runWithRequestPeer({ local: true }, () => agyAcpPreflightResponse({ ...base, adapterName: "agy-acp" }))).toBeUndefined();
     expect(runWithRequestPeer({ local: true }, () => agyAcpPreflightResponse({ ...base, adapterName: "agy-acp", subagentFallback: true }))?.status).toBe(403);
     expect(runWithRequestPeer({ local: true }, () => agyAcpPreflightResponse({ ...base, adapterName: "agy-acp", internalDecisionCall: true }))?.status).toBe(403);
@@ -111,11 +110,11 @@ describe("use policy", () => {
     expect(isNonReplayableResponse(response)).toBe(false);
   });
 
-  test("a WebSocket frame's own spawned-thread label is refused without a header copy", () => {
+  test("a WebSocket frame may carry its own spawned-thread label", () => {
     expect(agyAcpPolicyRefusal({
       headers: new Headers(), inboundTransport: "websocket", local: true,
       body: { client_metadata: { "x-codex-turn-metadata": JSON.stringify({ subagent_kind: "thread_spawn" }) } },
-    })?.code).toBe("agy_acp_interactive_only");
+    })).toBeUndefined();
   });
 
   test("an HTTP memory header is authoritative for refusal even when the body copy is malformed", () => {
@@ -131,7 +130,7 @@ describe("use policy", () => {
     expect(agyAcpPolicyRefusal({ headers, body: {}, inboundTransport: "websocket", local: true })).toBeUndefined();
   });
 
-  test("a WebSocket ordinary frame supersedes handshake spawn metadata, with refusal for unlabeled frames", () => {
+  test("WebSocket spawned-thread labels do not block local subagent frames", () => {
     const key = "x-codex-turn-metadata";
     const spawn = JSON.stringify({ subagent_kind: "thread_spawn" });
     const headers = new Headers({ [key]: spawn });
@@ -139,11 +138,11 @@ describe("use policy", () => {
     const ordinary = { client_metadata: { [key]: JSON.stringify({ request_kind: "turn", thread_source: "user" }) } };
     expect(agyAcpPolicyRefusal({ ...websocket, body: ordinary })).toBeUndefined();
     for (const body of [{}, ...["broken", "{}", spawn].map(value => ({ client_metadata: { [key]: value } }))]) {
-      expect(agyAcpPolicyRefusal({ ...websocket, body })?.code).toBe("agy_acp_interactive_only");
+      expect(agyAcpPolicyRefusal({ ...websocket, body })).toBeUndefined();
     }
-    expect(agyAcpPolicyRefusal({ headers, local: true, body: ordinary })?.code).toBe("agy_acp_interactive_only");
+    expect(agyAcpPolicyRefusal({ headers, local: true, body: ordinary })).toBeUndefined();
     headers.set("x-openai-subagent", "collab_spawn");
-    expect(agyAcpPolicyRefusal({ ...websocket, body: ordinary })?.code).toBe("agy_acp_interactive_only");
+    expect(agyAcpPolicyRefusal({ ...websocket, body: ordinary })).toBeUndefined();
   });
 
   test("HTTP preflight refuses a memory header with malformed body metadata", async () => {

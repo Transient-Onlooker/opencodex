@@ -943,15 +943,7 @@ Each tool call accepts arguments up to 2 MiB of serialized UTF-8, 64 levels deep
   Each named login has a private, separate agy settings and file-token directory under
   `~/.gemini/opencodex-acp-profiles/`. OpenCodex stores only the selected label in its own home.
   Switching is local and manual. Quota and request failures never change the selection.
-- **Interactive use only:** Google's staff answers on the developer forum permit a personal app to launch the official
-  `agy acp` binary for the user's own account when use is interactive and user-directed, not an unattended worker pool
-  or automated agent loop, and point programmatic workloads to a Gemini API key or Vertex AI ([forum answer](https://discuss.ai.google.dev/t/tos-clarification-is-t3-code-official-antigravity-acp-agent-permitted-under-the-antigravity-terms-of-service/192027/2),
-  [forum answer](https://discuss.ai.google.dev/t/policy-question-omp-hosting-unmodified-antigravity-acp-for-one-user/199753)). OpenCodex enforces what it can know for certain: it refuses a Codex subagent turn
-  (`x-codex-parent-thread-id`), a turn Codex labels as a spawned thread or as its memory pipeline, a combo member, a
-  combo's internal decision call and a route chosen by subagent fallback with HTTP 403 `agy_acp_interactive_only`, and
-  configuration refuses this provider as a combo target, a combo's `decisionModel`, a subagent fallback, a
-  managed subagent default, an automatic compaction target, a `memoryModels` phase or the `shadowCallIntercept` target.
-  Manual compaction can still use ACP.
+- **Supported external harness use:** Google's current Antigravity FAQ (https://antigravity.google/docs/faq) permits the unmodified harness through supported interfaces, including ACP and calling it as a tool or subagent from another harness. The same FAQ explicitly permits the official headless CLI (agy -p) as a tool or subagent. This does not permit extracting OAuth tokens for direct external API calls, modifying or bypassing the harness, or repurposing it as a raw model proxy. OpenCodex allows local Codex subagent turns when ACP is selected directly or as the managed native default. It still refuses Codex memory turns, automatic compaction, combo members and decision calls, and subagent-fallback routing with HTTP 403 agy_acp_interactive_only. Configuration continues to refuse ACP as a combo target, combo decisionModel, subagent fallback, automatic compaction target, memoryModels phase or shadowCallIntercept target. Manual compaction remains available.
 - **Local connections on the proxy host:** OpenCodex uses the observed peer and listener to determine locality.
   LAN connections, hub links and the hub management listener are refused with HTTP 403 `agy_acp_local_only`.
   Recognized forwarding headers such as `Forwarded`, `X-Forwarded-For`, `X-Real-IP`, `Via`,

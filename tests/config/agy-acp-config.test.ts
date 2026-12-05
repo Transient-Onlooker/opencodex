@@ -308,9 +308,9 @@ describe("antigravity-acp configuration", () => {
     expect([...selectorCandidateProviders(config({ defaultProvider: "antigravity-acp" }) as never, "mystery-model")]).toEqual(["antigravity-acp"]);
   });
 
-  test("refuses active ACP subagent defaults and auto compaction while allowing manual use", () => {
+  test("allows ACP as the managed subagent default while refusing automatic compaction", () => {
     const model = "antigravity-acp/gemini-3.8-flash";
-    expect(messages(validateConfigCandidate(config({ injectionModel: model, syncCodexSubagentDefaults: true })))).toContain("injectionModel");
+    expect(validateConfigCandidate(config({ injectionModel: model, syncCodexSubagentDefaults: true })).ok).toBe(true);
     expect(validateConfigCandidate(config({ injectionModel: model, syncCodexSubagentDefaults: false })).ok).toBe(true);
     expect(validateConfigCandidate(config({ injectionModel: "google/gemini-4-argon", syncCodexSubagentDefaults: true })).ok).toBe(true);
     expect(messages(validateConfigCandidate(config({ compactionRouting: { model, triggers: ["manual", "auto"] } })))).toContain("compactionRouting.model");
@@ -318,7 +318,7 @@ describe("antigravity-acp configuration", () => {
     expect(validateConfigCandidate(config({ compactionRouting: { model: "google/gemini-4-argon", triggers: ["auto"] } })).ok).toBe(true);
   });
 
-  test("load repairs only active ACP subagent defaults and auto compaction triggers", async () => {
+  test("load preserves ACP subagent defaults and repairs automatic compaction triggers", async () => {
     const home = mkdtempSync(join(tmpdir(), "ocx-agy-acp-unattended-targets-"));
     const previousHome = process.env.OPENCODEX_HOME;
     const codexHome = installIsolatedCodexHome("ocx-agy-acp-unattended-codex-");
@@ -333,12 +333,12 @@ describe("antigravity-acp configuration", () => {
       const original = JSON.stringify(raw);
       writeFileSync(getConfigPath(), original);
       const loaded = loadConfig();
-      expect(loaded.syncCodexSubagentDefaults).toBe(false);
+      expect(loaded.syncCodexSubagentDefaults).toBe(true);
       expect(loaded.injectionModel).toBe(model);
       expect(loaded.injectionEffort).toBe("high");
       expect(loaded.compactionRouting).toEqual({ model, triggers: ["manual"], reasoningEffort: "medium" });
       expect(JSON.stringify(warn.mock.calls)).toContain("compactionRouting.model");
-      expect(JSON.stringify(warn.mock.calls)).toContain("injectionModel");
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("injectionModel");
       expect(readFileSync(getConfigPath(), "utf8")).toBe(original);
       raw.compactionRouting!.triggers = ["auto"];
       writeFileSync(getConfigPath(), JSON.stringify(raw));

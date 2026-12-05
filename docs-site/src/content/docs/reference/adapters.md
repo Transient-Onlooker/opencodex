@@ -1148,11 +1148,12 @@ Protocol v1 (newline-delimited JSON-RPC on stdio).
   pre-existing user files.
 - `end_turn` completes; `max_tokens` truncates the answer. A `refusal` ends a Responses stream with `response.failed` and `invalid_prompt` so Codex stops retrying.
   `max_turn_requests`, an unrequested `cancelled` and an unknown stop reason fail the turn.
-- Refuses subagent, spawned-thread, Codex memory and automatic compaction turns, combo members and combo decision calls, and
-  subagent-fallback routing. Chat Completions, Responses and Responses Compact return `403 agy_acp_interactive_only`
-  for labeled unattended turns. Gemini and Ollama generation routes apply the same policy and
-  return HTTP 403 in their native error format. Responses WebSocket applies the automatic compaction check to each frame. Manual
-  compaction remains available. OpenCodex determines locality from the observed connection and refuses requests carrying
+- Allows local Codex subagent turns when ACP is selected as the direct or managed native default, including requests carrying
+  x-codex-parent-thread-id, thread_spawn metadata or collab_spawn labels. It refuses Codex memory and automatic
+  compaction turns, combo members and combo decision calls, and subagent-fallback routing. Chat Completions, Responses
+  and Responses Compact return 403 agy_acp_interactive_only for those refused maintenance or internal turns.
+  Gemini and Ollama generation routes apply the same policy and return HTTP 403 in their native error format.
+  Responses WebSocket evaluates memory and automatic-compaction metadata on each frame. Manual compaction remains available. OpenCodex determines locality from the observed connection and refuses requests carrying
   recognized forwarding headers. A loopback relay or SSH port forward that adds none can still appear local.
   On the public listener, declare the reverse proxy in `dashboardTrustedProxy` or keep this port out of the relay.
   See the [API-key catalog](/guides/api-key-catalog/#antigravity-cli-acp-local).

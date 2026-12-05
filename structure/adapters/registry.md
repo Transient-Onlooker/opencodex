@@ -64,21 +64,24 @@ The shared `src/adapters/coding-agent/turn.ts` calls the synchronous `IncomingMe
   refuses ACP before any request. Key-optional LiteLLM still accepts a key or an environment reference. Structural config validation
   (`src/config/schema/agy-acp-references.ts`) shares the static model roster in `src/providers/registry/agy-acp-models.ts`
   with the registry and refuses keys, pools, account settings,
-  non-Gemini/Claude models and any use as a combo target, a combo's `decisionModel`, a subagent fallback, a managed subagent default, automatic compaction, a `memoryModels` phase or the
-  `shadowCallIntercept` target. Validation masks credential-shaped diagnostic path segments. A disk
-  read drops an ACP memory phase and ACP subagent fallback entries, disables an ACP shadow-call target or
-  managed subagent default sync, and removes the automatic trigger from an ACP compaction override. Per-model fallback chains emptied by the repair are removed individually. File diagnostics
+  non-Gemini/Claude models and any use as a combo target, a combo decision model, a subagent fallback,
+  automatic compaction, a memoryModels phase or the shadowCallIntercept target. Validation masks
+  credential-shaped diagnostic path segments. A disk read drops an ACP memory phase and ACP subagent
+  fallback entries, disables an ACP shadow-call target, and removes the automatic trigger from an ACP
+  compaction override. Per-model fallback chains emptied by the repair are removed individually. File diagnostics
   report the repairs. Candidate writes reject those selectors, including
   matches from an ACP provider's built-in aliases or model alias template. Canonical OpenAI model routing retains
   precedence for bare native OpenAI IDs when the OpenAI row is enabled. The use policy
-  (`src/adapters/agy-acp/policy.ts`) refuses subagent turns (`x-codex-parent-thread-id`), turns Codex labels as spawned threads (`isThreadSpawnRequest`) or as
-  its memory pipeline (`detectMemoryModelPhase`, `x-openai-subagent: memory_consolidation`, `x-openai-memgen-request`), or as automatic compaction (`request_kind: "compaction"` with `trigger: "auto"`; manual compaction runs).
+  (src/adapters/agy-acp/policy.ts) allows local Codex subagent turns identified by
+  x-codex-parent-thread-id, thread_spawn metadata or collab_spawn, while refusing the memory
+  pipeline (detectMemoryModelPhase, x-openai-subagent: memory_consolidation, x-openai-memgen-request)
+  and automatic compaction (request_kind: compaction with trigger: auto; manual compaction runs).
   Chat Completions and routed Compact classify the original HTTP headers and body before bridging them to Responses.
   Responses captures its own HTTP header classification at ingress. The policy carries that decision as a typed
   flag to preflight and `runTurn`, independently of the upstream header allowlist and body serialization.
-  A spawn label in the WebSocket frame body is sufficient. Explicit user-turn metadata there supersedes a stale spawn
-  label from the upgrade's turn metadata. A connection labeled `collab_spawn` still refuses every frame. A spawn
-  label in the upgrade's turn metadata still refuses frames without explicit user provenance. An HTTP memory label in the header is sufficient even
+  Subagent markers in HTTP headers, WebSocket upgrade metadata or individual frame metadata are allowed as
+  child turns. A stale spawn marker from an upgrade does not block later frames. Memory and automatic-compaction
+  metadata are still classified independently for each HTTP request or WebSocket frame. An HTTP memory label in the header is sufficient even
   when the body metadata is malformed. For WebSocket memory turns, the frame's metadata decides independently
   of memory headers from the handshake.
   The policy also refuses combo members, a combo's internal

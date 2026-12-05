@@ -2,8 +2,10 @@
  * Antigravity CLI over the Agent Client Protocol (`agy acp`): one ACP session per turn (plan 080).
  *
  * The official binary owns its own sign-in; this adapter never reads, stores or forwards a Google
- * credential. One account (the CLI's), no rotation, local requests only, Gemini and Claude models only, and
- * interactive use only (see ./policy.ts). runTurn-only: a JSON-RPC session over a child process has no
+ * credential. One account (the CLI's), no rotation, local requests only, Gemini and Claude models only.
+ * Local Codex subagent turns are supported when ACP is selected directly or as the managed native
+ * default; maintenance, automatic-compaction, combo and fallback routes remain blocked (see ./policy.ts).
+ * runTurn-only: a JSON-RPC session over a child process has no
  * fetch-shaped request, so buildRequest is an identity placeholder and parseStream is disabled.
  *
  * Boundary: the CLI starts in request-review, where every command and any file access outside the

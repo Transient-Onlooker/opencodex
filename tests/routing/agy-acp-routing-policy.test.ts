@@ -1,12 +1,8 @@
 /**
- * The Antigravity ACP provider refuses turns that no person drives (plan 080). The spawn requests
- * here carry `x-openai-subagent: collab_spawn` and never `x-codex-parent-thread-id`: Codex labels
- * them spawned threads, which the policy refuses, and the typed fallback fact recorded where a
- * fallback is selected (ordinary site and agent-task-recovery site) is a second, independent
- * refusal. A Codex memory turn is labelled by Codex and refused the same way. A JEV combo's
- * decision call carries no conversation headers and is not a combo member, so its own
- * internal-decision fact is what refuses it.
- * No CLI is started: the binary path points nowhere, so a spawn would surface a different error.
+ * The Antigravity ACP provider permits locally selected Codex subagent turns, but refuses
+ * automatic fallback, memory maintenance and combo-decision routes. The spawn requests here carry
+ * Codex child-thread labels without a parent-thread header. The binary path points nowhere, so a
+ * permitted primary route should reach the CLI availability check and fail there, not at policy.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
@@ -159,7 +155,7 @@ describe("antigravity-acp chosen by subagent fallback", () => {
     expect(bodies.filter(body => body.length > 0 && !body.includes("capture_assignment"))).toEqual([]);
   });
 
-  test("a spawned turn is refused by its own label, even when fallback keeps its model", async () => {
+  test("a spawned turn can use ACP as its selected primary even when fallback is configured", async () => {
     // A cooled primary with no usable candidate: selection returns the primary itself (from === to).
     const now = 1_800_000_000_000;
     Date.now = () => now;
@@ -169,7 +165,8 @@ describe("antigravity-acp chosen by subagent fallback", () => {
     }
     globalThis.fetch = (async () => new Response("unexpected upstream call", { status: 599 })) as typeof fetch;
     const response = await spawn(cfg, { model: "antigravity-acp/gemini-3.8-flash", input: "hello", stream: false });
-    await expectInteractiveOnly(response);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: { code: "agy_acp_unavailable" } });
   });
 
   test("a Codex memory-consolidation turn from this machine is refused before any spawn", async () => {

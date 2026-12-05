@@ -33,8 +33,6 @@ export interface ConfigLike {
   subagentModelFallback?: unknown;
   subagentModelFallbackByModel?: unknown;
   memoryModels?: unknown;
-  injectionModel?: unknown;
-  syncCodexSubagentDefaults?: unknown;
   compactionRouting?: unknown;
   shadowCallIntercept?: unknown;
 }
@@ -202,20 +200,20 @@ export function agyAcpConfigIssues(config: ConfigLike): AgyAcpConfigIssue[] {
   for (const [id, combo] of comboEntries(config)) {
     // A JEV decision model runs an automated decision call on every request through the combo.
     if (typeof combo.decisionModel === "string" && [...selectorCandidateProviders(config, combo.decisionModel)].some(name => acp.has(name))) {
-      issues.push({ path: ["combos", id, "decisionModel"], message: "The Antigravity CLI (ACP) provider cannot decide for a combo: it serves interactive, user-directed turns only." });
+      issues.push({ path: ["combos", id, "decisionModel"], message: "The Antigravity CLI (ACP) provider cannot decide for a combo: combo decision calls are automatic." });
     }
     if (!Array.isArray(combo.targets)) continue;
     combo.targets.forEach((target, i) => {
       const provider = isRecord(target) && typeof target.provider === "string" ? target.provider.trim() : "";
       if (provider && acp.has(provider)) {
-        issues.push({ path: ["combos", id, "targets", i, "provider"], message: "The Antigravity CLI (ACP) provider cannot be a combo target: it serves interactive, user-directed turns only." });
+        issues.push({ path: ["combos", id, "targets", i, "provider"], message: "The Antigravity CLI (ACP) provider cannot be a combo target: combo dispatch is automatic." });
       }
     });
   }
   return issues.concat(agyAcpUnattendedTargetIssues(config));
 }
 
-/** Selectors the adapter refuses for unattended helpers and subagents. */
+/** Selectors reserved for automatic maintenance and fallback routes; primary subagent defaults are allowed. */
 export function agyAcpUnattendedTargetIssues(config: ConfigLike): AgyAcpConfigIssue[] {
   const issues: AgyAcpConfigIssue[] = [];
   if (!providerEntries(config).some(([name, provider]) => isAgyAcpProvider(name, provider))) return issues;
@@ -224,7 +222,7 @@ export function agyAcpUnattendedTargetIssues(config: ConfigLike): AgyAcpConfigIs
       const provider = config.providers?.[name];
       return isRecord(provider) && isAgyAcpProvider(name, provider);
     });
-  const fallbackMessage = "The Antigravity CLI (ACP) provider cannot be a subagent fallback: it serves interactive, user-directed turns only.";
+  const fallbackMessage = "The Antigravity CLI (ACP) provider cannot be selected by automatic subagent fallback; use it as the explicitly configured primary subagent model instead.";
   const checkList = (list: unknown, path: (string | number)[]): void => {
     if (!Array.isArray(list)) return;
     list.forEach((entry, i) => {
@@ -234,9 +232,6 @@ export function agyAcpUnattendedTargetIssues(config: ConfigLike): AgyAcpConfigIs
   checkList(config.subagentModelFallback, ["subagentModelFallback"]);
   if (isRecord(config.subagentModelFallbackByModel)) {
     for (const [model, list] of Object.entries(config.subagentModelFallbackByModel)) checkList(list, ["subagentModelFallbackByModel", model]);
-  }
-  if (config.syncCodexSubagentDefaults === true && selectsAcp(config.injectionModel)) {
-    issues.push({ path: ["injectionModel"], message: "The Antigravity CLI (ACP) provider cannot be the managed subagent default: it serves interactive, user-directed turns only." });
   }
   const compaction = config.compactionRouting;
   if (isRecord(compaction) && Array.isArray(compaction.triggers) && compaction.triggers.includes("auto") && selectsAcp(compaction.model)) {

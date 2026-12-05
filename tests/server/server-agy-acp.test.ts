@@ -1,6 +1,6 @@
 /**
- * Antigravity ACP provider through the real server (plan 080): a loopback interactive turn reaches the
- * CLI and streams its answer; a subagent turn is refused by the pipeline preflight before any spawn.
+ * Antigravity ACP provider through the real server: local interactive and Codex subagent turns
+ * reach the official CLI; memory and automatic-compaction maintenance turns are refused before spawn.
  * The CLI is a fake (tests/fixtures/agy-acp/fake-agy.ts); no real agy runs.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -275,20 +275,16 @@ describe.skipIf(process.platform === "win32")("antigravity-acp through the serve
       const { text: received } = await responsesWebSocketTurn(server.url, {
         ...responsesBody, type: "response.create", client_metadata: clientMetadata,
       }, stale ? { "x-codex-turn-metadata": spawnMetadata } : {});
-      if (spawned) {
-        expect(received).toContain("agy_acp_interactive_only");
-        expect(existsSync(argsFile)).toBe(false);
-      } else {
-        expect(received).toContain("fake acp answer for gemini-4-argon");
-        expect(received).toContain("response.completed");
-        expect(received).not.toContain("agy_acp_local_only");
-      }
+      expect(received).toContain("fake acp answer for gemini-4-argon");
+      expect(received).toContain("response.completed");
+      expect(received).not.toContain("agy_acp_interactive_only");
+      expect(received).not.toContain("agy_acp_local_only");
     } finally {
       await server.stop(true);
     }
   }, WEBSOCKET_TEST_TIMEOUT_MS);
 
-  test("a subagent turn is refused with a 403 before the CLI starts", async () => {
+  test("a Codex subagent turn reaches the ACP CLI", async () => {
     saveConfig(config());
     const server = startServer(0);
     try {
@@ -297,9 +293,11 @@ describe.skipIf(process.platform === "win32")("antigravity-acp through the serve
         headers: { "content-type": "application/json", "x-codex-parent-thread-id": "parent-thread" },
         body,
       });
-      expect(response.status).toBe(403);
-      expect(await response.json()).toMatchObject({ error: { type: "permission_error", code: "agy_acp_interactive_only" } });
-      expect(existsSync(argsFile)).toBe(false);
+      expect(response.status).toBe(200);
+      const text = await response.text();
+      expect(text).toContain("fake acp answer for gemini-4-argon");
+      expect(text).toContain("response.completed");
+      expect(recordedLaunches()).toEqual([["--version"], ["acp", "--sandbox"]]);
     } finally {
       await server.stop(true);
     }
@@ -310,10 +308,8 @@ describe.skipIf(process.platform === "win32")("antigravity-acp through the serve
       ["memgen header", { headers: { "x-openai-memgen-request": "true" } }],
       ["memory-consolidation subagent header", { headers: { "x-openai-subagent": "memory_consolidation" } }],
       ["memory metadata header", { headers: { [turnMetadata]: memoryMetadata } }],
-      ["thread-spawn metadata header", { headers: { [turnMetadata]: spawnMetadata } }],
       ["automatic-compaction metadata header", { headers: { [turnMetadata]: compactionMetadata("auto") } }],
       ["memory metadata in the body", { metadata: memoryMetadata }],
-      ["thread-spawn metadata in the body", { metadata: spawnMetadata }],
       ["automatic-compaction metadata in the body", { metadata: compactionMetadata("auto") }],
     ];
     test.each(cases)(`${path} refuses unattended turns before starting agy (%s)`, async (_name, { headers, metadata }) => {
@@ -352,14 +348,11 @@ describe.skipIf(process.platform === "win32")("antigravity-acp through the serve
     const metadataCases: Array<[string, string]> = [
       ["memory", memoryMetadata],
       ["memory consolidation", JSON.stringify({ request_kind: "turn", thread_source: "memory_consolidation" })],
-      ["thread spawn", spawnMetadata],
       ["automatic compaction", compactionMetadata("auto")],
     ];
     const headerCases: Array<[string, Record<string, string>]> = [
       ["memgen header", { "x-openai-memgen-request": "true" }],
       ["memory-consolidation subagent header", { "x-openai-subagent": "memory_consolidation" }],
-      ["collab-spawn subagent header", { "x-openai-subagent": "collab_spawn" }],
-      ["parent-thread header", { "x-codex-parent-thread-id": "parent-thread" }],
       ...metadataCases.map(([name, metadata]): [string, Record<string, string>] => [
         `${name} metadata header`, { [turnMetadata]: metadata },
       ]),

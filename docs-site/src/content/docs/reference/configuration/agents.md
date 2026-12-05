@@ -158,7 +158,11 @@ When enabled, `syncCodexSubagentDefaults` writes marker-owned
 `[agents] default_subagent_model` and `default_subagent_reasoning_effort` fields. Existing unmarked
 user-owned target fields are treated as conflicts and remain authoritative; partial or ambiguous TOML
 writes fail closed. Clearing `injectionModel` also clears the opt-in. These defaults affect newly
-created Codex tasks and do not cause delegation by themselves.
+created Codex tasks and do not cause delegation by themselves. The managed default may point to
+antigravity-acp/gemini-4-carbon (or another model offered by the local Antigravity CLI), which routes
+new local Codex subagent turns through agy acp. ACP remains disallowed as a subagent fallback,
+memory-model target, automatic-compaction target, combo member or combo decision model; remote
+requests are still refused by the adapter.
 
 ## Fallback chain
 

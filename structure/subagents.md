@@ -408,7 +408,10 @@ sibling-refused, like the `PUT` it feeds, since both touch only this instance's 
 `syncCodexSubagentDefaults` is a separate, default-off opt-in that applies the selected values to
 Codex's native `[agents]` defaults on sync/restart for newly created Codex tasks when OpenCodex owns
 the active Codex routing; external user-managed provider configs remain untouched. It does not itself
-cause delegation. The TOML edit owns only marker-tagged values, preserves existing unmarked
+cause delegation. When the selected model is antigravity-acp/gemini-4-carbon (or another model offered by the
+local Antigravity CLI), the managed default routes newly spawned local Codex child turns through agy acp.
+ACP remains disallowed as a subagent fallback, memory-model target, automatic-compaction target, combo
+member or combo decision model; remote requests remain blocked. The TOML edit owns only marker-tagged values, preserves existing unmarked
 user-owned `[agents]` defaults rather than overwriting them, and rejects ambiguous table shapes
 without changing the file.
 

@@ -1114,7 +1114,6 @@ describe("agy acp turn", () => {
 describe("agy acp use policy at runTurn", () => {
   test("disallowed turns are refused before any probe or spawn", async () => {
     const cases: Array<[Parameters<typeof run>[1], string]> = [
-      [{ headers: new Headers({ "x-codex-parent-thread-id": "" }) }, "agy_acp_interactive_only"],
       [{ comboAttempt: true }, "agy_acp_interactive_only"],
       [{ internalDecisionCall: true }, "agy_acp_interactive_only"],
       [{ subagentFallback: true }, "agy_acp_interactive_only"],
@@ -1128,6 +1127,12 @@ describe("agy acp use policy at runTurn", () => {
       expect(terminal(h)).toEqual([expect.objectContaining({ type: "error", status: 403, errorType: "permission_error", code })]);
       expect((terminal(h)[0] as { message: string }).message).toMatch(/Gemini API key or Vertex AI/);
     }
+  });
+
+  test("a local Codex subagent turn can run the ACP session", async () => {
+    const h = await run(script(), { headers: new Headers({ "x-codex-parent-thread-id": "parent-thread" }) });
+    expect(methods(h)).toContain("session/prompt");
+    expect(terminal(h)).toMatchObject([{ type: "done", stopReason: "end_turn" }]);
   });
 
   test("a missing or old CLI fails closed with the install hint", async () => {

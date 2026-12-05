@@ -225,8 +225,6 @@ export function sanitizeAgyAcpForLoad(
     if (section === "memoryModels" && typeof field === "string") {
       const memory = rawConfigRecord(root.memoryModels);
       if (memory) delete memory[field];
-    } else if (section === "injectionModel") {
-      root.syncCodexSubagentDefaults = false;
     } else if (section === "compactionRouting") {
       const compaction = rawConfigRecord(root.compactionRouting);
       if (compaction && Array.isArray(compaction.triggers)) {
@@ -247,8 +245,7 @@ export function sanitizeAgyAcpForLoad(
         if (fallback.length === 0) delete byModel[field];
       }
     }
-    const repair = section === "injectionModel" ? "Disabling managed subagent default sync on load."
-      : section === "compactionRouting" ? "Ignoring the automatic compaction trigger on load."
+    const repair = section === "compactionRouting" ? "Ignoring the automatic compaction trigger on load."
       : "Ignoring this target on load.";
     report(issue, repair);
   }
